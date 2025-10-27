@@ -11,6 +11,9 @@ fn main() {
             .read_line(&mut command)
             .expect("failed to read command");
 
+        if command.trim() == "exit 0" {
+            break;
+        }
         println!("{}: command not found", command.trim())
     }
 }
