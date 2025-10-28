@@ -1,6 +1,22 @@
 #[allow(unused_imports)]
 use std::io::{self, Write};
 
+enum BuiltinCommand {
+    Echo,
+    Exit,
+    Unknown,
+}
+
+impl BuiltinCommand {
+    fn from_str(cmd: &str) -> Self {
+        match cmd {
+            "echo" => BuiltinCommand::Echo,
+            "exit" => BuiltinCommand::Exit,
+            _ => BuiltinCommand::Unknown,
+        }
+    }
+}
+
 fn main() {
     loop {
         print!("$ ");
@@ -11,9 +27,22 @@ fn main() {
             .read_line(&mut command)
             .expect("failed to read command");
 
-        if command.trim() == "exit 0" {
-            break;
+        let parts: Vec<&str> = command.trim().split_whitespace().collect();
+        if parts.is_empty() {
+            continue;
         }
-        println!("{}: command not found", command.trim())
+
+        let cmd = BuiltinCommand::from_str(parts[0]);
+        match cmd {
+            BuiltinCommand::Echo => {
+                println!("{}", parts[1..].join(" "))
+            }
+            BuiltinCommand::Exit => {
+                break;
+            }
+            BuiltinCommand::Unknown => {
+                println!("{}: command not found", parts[0])
+            }
+        }
     }
 }
