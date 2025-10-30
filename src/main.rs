@@ -53,7 +53,7 @@ fn main() {
                 let builtins = BuiltinCommand::from_str(parts[1]);
                 match builtins {
                     BuiltinCommand::Unknown => {
-                        println!("invalid_command: not found");
+                        println!("{}: not found", parts[1]);
                     }
                     _ => {
                         println!("{} is a shell builtin", parts[1]);
