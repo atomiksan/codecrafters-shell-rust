@@ -81,7 +81,7 @@ fn is_executable(p: &PathBuf) -> bool {
 }
 
 fn read_line(prompt: &str) -> Option<String> {
-    print!({}, prompt);
+    print!("{}", prompt);
     let _ = io::stdout().flush();
     let mut s = String::new();
     match io::stdin().read_line(&mut s) {
@@ -92,11 +92,7 @@ fn read_line(prompt: &str) -> Option<String> {
 }
 
 fn main() {
-    loop {
-        let line = match read_line("$ ") {
-            Some(l) => l,
-            None => break,
-        };
+    while let Some(line) = read_line("$ ") {
         if line.trim().is_empty() {
             continue;
         }
@@ -105,7 +101,6 @@ fn main() {
         if toks.is_empty() {
             continue;
         }
-
         let cmd = toks[0];
         let args = &toks[1..];
 
@@ -113,15 +108,10 @@ fn main() {
         match builtin.execute(args) {
             Some(true) => continue,
             Some(false) => break,
-            None => {
-                match which_in_path(cmd) {
-                    Some(path) => {
-                        println!("(would exec) {} -> {}", cmd, path.display());
-                        // TODO: forrx ecex with args here
-                    }
-                    None => eprintln!("{}: command not found", cmd),
-                }
-            }
+            None => match which_in_path(cmd) {
+                Some(path) => println!("(would exec) {} -> {}", cmd, path.display()),
+                None => eprintln!("{}: command not found", cmd),
+            },
         }
     }
 }
