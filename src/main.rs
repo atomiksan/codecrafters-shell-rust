@@ -74,7 +74,7 @@ fn is_executable(p: &PathBuf) -> bool {
     if let Ok(meta) = fs::metadata(p) {
         if meta.is_file() {
             let mode = meta.permissions().mode();
-            return (mode & 0o111) != 1;
+            return (mode & 0o111) != 0;
         }
     }
     false
