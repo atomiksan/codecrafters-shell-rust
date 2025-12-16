@@ -49,7 +49,7 @@ fn run_command(resolved_path: &Path, cmd: &str, args: &[&str]) -> Result<RunResu
                 eprintln!("exec failed: {}", err);
                 std::process::exit(1);
             });
-            unreachable!("execve succeeded, this code is never reached");
+            unreachable!();
         }
 
         Ok(ForkResult::Parent { child }) => {
@@ -85,6 +85,7 @@ enum BuiltinCommand {
     Echo,
     Exit,
     Type,
+    Pwd,
     Unknown,
 }
 
@@ -94,6 +95,7 @@ impl BuiltinCommand {
             "echo" => BuiltinCommand::Echo,
             "exit" => BuiltinCommand::Exit,
             "type" => BuiltinCommand::Type,
+            "pwd" => BuiltinCommand::Pwd,
             _ => BuiltinCommand::Unknown,
         }
     }
@@ -121,6 +123,13 @@ impl BuiltinCommand {
                         Some(path) => println!("{} is {}", arg, path.display()),
                         None => println!("{}: not found", arg),
                     }
+                }
+                Some(true)
+            }
+            BuiltinCommand::Pwd => {
+                match env::current_dir() {
+                    Ok(path) => println!("{}", path.display()),
+                    Err(_) => println!("pwd: error fetching current directory"),
                 }
                 Some(true)
             }
