@@ -86,6 +86,7 @@ enum BuiltinCommand {
     Exit,
     Type,
     Pwd,
+    Cd,
     Unknown,
 }
 
@@ -96,6 +97,7 @@ impl BuiltinCommand {
             "exit" => BuiltinCommand::Exit,
             "type" => BuiltinCommand::Type,
             "pwd" => BuiltinCommand::Pwd,
+            "cd" => BuiltinCommand::Cd,
             _ => BuiltinCommand::Unknown,
         }
     }
@@ -130,6 +132,24 @@ impl BuiltinCommand {
                 match env::current_dir() {
                     Ok(path) => println!("{}", path.display()),
                     Err(_) => println!("pwd: error fetching current directory"),
+                }
+                Some(true)
+            }
+            BuiltinCommand::Cd => {
+                let target = if args.is_empty() {
+                    match env::var("HOME") {
+                        Ok(home) => home,
+                        Err(_) => {
+                            eprintln!("cd: HOME not set");
+                            return Some(true);
+                        }
+                    }
+                } else {
+                    args[0].to_string()
+                };
+
+                if let Err(err) = env::set_current_dir(&target) {
+                    eprintln!("cd: {}: {}", target, err);
                 }
                 Some(true)
             }
