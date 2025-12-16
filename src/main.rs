@@ -1,7 +1,7 @@
 use nix::sys::wait::{waitpid, WaitStatus};
 use nix::unistd::{execve, fork, ForkResult};
 use std::ffi::CString;
-use std::io::{self, Write};
+use std::io::{self, ErrorKind, Write};
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::{env, fs, os::unix::fs::PermissionsExt};
@@ -149,7 +149,12 @@ impl BuiltinCommand {
                 };
 
                 if let Err(err) = env::set_current_dir(&target) {
-                    eprintln!("cd: {}: {}", target, err);
+                    let msg = match err.kind() {
+                        ErrorKind::NotFound => "No such file or directory",
+                        ErrorKind::PermissionDenied => "Permission denied",
+                        _ => "Error",
+                    };
+                    eprintln!("cd: {}: {}", target, msg);
                 }
                 Some(true)
             }
