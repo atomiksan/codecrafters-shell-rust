@@ -136,18 +136,23 @@ impl BuiltinCommand {
                 Some(true)
             }
             BuiltinCommand::Cd => {
-                let target = if args.is_empty() {
-                    match env::var("HOME") {
+                let target = match args.first() {
+                    None | Some(&"~") => match env::var("HOME") {
                         Ok(home) => home,
                         Err(_) => {
                             eprintln!("cd: HOME not set");
                             return Some(true);
                         }
-                    }
-                } else {
-                    args[0].to_string()
+                    },
+                    Some(arg) if arg.starts_with("~/") => match env::var("HOME") {
+                        Ok(home) => format!("{}/{}", home, &arg[2..]),
+                        Err(_) => {
+                            eprintln!("cd: HOME not set");
+                            return Some(true);
+                        }
+                    },
+                    Some(arg) => arg.to_string(),
                 };
-
                 if let Err(err) = env::set_current_dir(&target) {
                     let msg = match err.kind() {
                         ErrorKind::NotFound => "No such file or directory",
