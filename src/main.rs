@@ -1,6 +1,85 @@
-#[allow(unused_imports)]
+use nix::sys::wait::{waitpid, WaitStatus};
+use nix::unistd::{execve, fork, ForkResult};
+use std::ffi::CString;
 use std::io::{self, Write};
-use std::{env, fs, os::unix::fs::PermissionsExt, path::PathBuf};
+use std::os::unix::ffi::OsStrExt;
+use std::path::{Path, PathBuf};
+use std::{env, fs, os::unix::fs::PermissionsExt};
+
+#[derive(Debug)]
+pub struct ExitStatus {
+    pub code: Option<i32>,   // exit(code)
+    pub signal: Option<i32>, // killed by signal
+}
+
+#[derive(Debug)]
+pub enum RunResult {
+    Foreground(ExitStatus),
+}
+
+#[derive(Debug)]
+pub enum ExecError {
+    ForkFailed,
+    ExecFailed,
+    WaitFailed,
+}
+
+fn run_command(resolved_path: &Path, cmd: &str, args: &[&str]) -> Result<RunResult, ExecError> {
+    // ---- Build argv ----
+    // argv[0] = cmd as typed, not full path
+    let mut argv = Vec::new();
+    argv.push(CString::new(cmd).unwrap());
+    for &arg in args {
+        argv.push(CString::new(arg).unwrap());
+    }
+
+    // ---- Build env ----
+    let envp: Vec<CString> = env::vars()
+        .map(|(k, v)| CString::new(format!("{}={}", k, v)).unwrap())
+        .collect();
+
+    // ---- Build path ----
+    let path_cstr =
+        CString::new(resolved_path.as_os_str().as_bytes()).expect("path contains NUL byte");
+
+    match unsafe { fork() } {
+        Ok(ForkResult::Child) => {
+            // ---- CHILD ----
+            execve(&path_cstr, &argv, &envp).unwrap_or_else(|err| {
+                eprintln!("exec failed: {}", err);
+                std::process::exit(1);
+            });
+            unreachable!("execve succeeded, this code is never reached");
+        }
+
+        Ok(ForkResult::Parent { child }) => {
+            // ---- PARENT ----
+            match waitpid(child, None) {
+                Ok(status) => {
+                    let exit_status = match status {
+                        WaitStatus::Exited(_, code) => ExitStatus {
+                            code: Some(code),
+                            signal: None,
+                        },
+                        WaitStatus::Signaled(_, sig, _) => ExitStatus {
+                            code: None,
+                            signal: Some(sig as i32),
+                        },
+                        _ => ExitStatus {
+                            code: None,
+                            signal: None,
+                        },
+                    };
+
+                    Ok(RunResult::Foreground(exit_status))
+                }
+                Err(_) => Err(ExecError::WaitFailed),
+            }
+        }
+
+        Err(_) => Err(ExecError::ForkFailed),
+    }
+}
 
 enum BuiltinCommand {
     Echo,
@@ -109,7 +188,21 @@ fn main() {
             Some(true) => continue,
             Some(false) => break,
             None => match which_in_path(cmd) {
-                Some(path) => println!("(would exec) {} -> {}", cmd, path.display()),
+                Some(path) => {
+                    match run_command(&path, cmd, args) {
+                        Ok(RunResult::Foreground(status)) => {
+                            if let Some(code) = status.code {
+                                // later: store this in $?
+                                // println!("exit code: {}", code);
+                            } else if let Some(sig) = status.signal {
+                                eprintln!("terminated by signal {}", sig);
+                            }
+                        }
+                        Err(err) => {
+                            eprintln!("execution error: {:?}", err);
+                        }
+                    }
+                }
                 None => eprintln!("{}: command not found", cmd),
             },
         }
